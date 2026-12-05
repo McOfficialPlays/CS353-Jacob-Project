@@ -6,15 +6,14 @@ import io.grpc.Server;
 import project.conceptual.Computation;
 import project.conceptual.ComputationAPI;
 import project.grpc.ComputeGrpcService;
-import project.process.DataStorage;
-import project.process.DataStorageAPI;
+import project.process.DataStorageClient;
 
 public class ComputeGrpcServer {
 	
 	
 	public static void main(String[] args) throws Exception {
 		int port = 50051;
-		DataStorageAPI dataStorage = new DataStorage();
+		DataStorageClient dataStorage = new DataStorageClient("localhost:50052");
 		ComputationAPI computation = new Computation();
 		MultiThreadedComputeEngine engine = new MultiThreadedComputeEngine(dataStorage, computation);
 		Server server = Grpc.newServerBuilderForPort(port, InsecureServerCredentials.create())
@@ -26,6 +25,7 @@ public class ComputeGrpcServer {
 	            new Thread(() -> {
 	                server.shutdown();
 	                engine.close();
+	                dataStorage.close();
 	            })
 	        );
 		server.awaitTermination();
