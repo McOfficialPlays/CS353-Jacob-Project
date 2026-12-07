@@ -69,8 +69,7 @@ public class ComputeClient {
             	return;
             }
 
-            ComputeJobRequest.Builder request =
-                ComputeJobRequest.newBuilder()
+            ComputeJobRequest.Builder request = ComputeJobRequest.newBuilder()
                         .setInputPath(inputPath)
                         .setOutputPath(outputPath);
 

@@ -1,4 +1,7 @@
+
 package project.process;
+
+import java.util.List;
 
 import io.grpc.Grpc;
 import io.grpc.InsecureChannelCredentials;
@@ -16,42 +19,52 @@ public class DataStorageClient implements DataStorageAPI, AutoCloseable {
     private final DataStorageServiceGrpc.DataStorageServiceBlockingStub stub;
 
     public DataStorageClient(String address) {
-
-        channel = Grpc.newChannelBuilder(
-                address,
-                InsecureChannelCredentials.create()
-        ).build();
-
+        channel = Grpc.newChannelBuilder(address, InsecureChannelCredentials.create()).build();
         stub = DataStorageServiceGrpc.newBlockingStub(channel);
     }
 
     @Override
     public IntegerData readInput(InputSource source) {
+        try {
+            if (source == null || source.getIdentifier() == null) {
+                return null;
+            }
+            ReadInputRequest request = ReadInputRequest.newBuilder()
+                    .setInputPath(source.getIdentifier())
+                    .build();
+            ReadInputResponse response = stub.readInput(request);
 
-        ReadInputRequest request = ReadInputRequest.newBuilder()
-                .setInputPath(source.getIdentifier())
-                .build();
+            return new IntegerData() {
+                @Override
+                public List<Integer> getValues() {
+                    return response.getValuesList();
+                }
+            };
 
-        ReadInputResponse response = stub.readInput(request);
-
-        // Convert response.getValuesList() into IntegerData
-        // using your existing IntegerData implementation.
-        return null; // Replace with conversion
+        } catch (Exception e) {
+            System.err.println("Failed to read input: " + e.getMessage());
+            return null;
+        }
     }
 
     @Override
-    public boolean writeOutput(
-            OutputDestination destination,
-            OutputData data) {
+    public boolean writeOutput(OutputDestination destination, OutputData data) {
 
-        WriteOutputRequest request = WriteOutputRequest.newBuilder()
-                .setOutputPath(destination.getPath())
-                .addAllValues(data.getValues())
-                .build();
+        try {
+            if (destination == null || data == null) {
+                return false;
+            }
+            WriteOutputRequest request = WriteOutputRequest.newBuilder()
+                    .setOutputPath(destination.getPath())
+                    .addAllValues(data.getValues())
+                    .build();
+            WriteOutputResponse response = stub.writeOutput(request);
+            return response.getSuccess();
 
-        WriteOutputResponse response = stub.writeOutput(request);
-
-        return response.getSuccess();
+        } catch (Exception e) {
+            System.err.println("Failed to write output: " + e.getMessage());
+            return false;
+        }
     }
 
     @Override

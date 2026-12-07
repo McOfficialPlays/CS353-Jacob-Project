@@ -1,4 +1,4 @@
-package threadharness;
+package threadHarness;
 
 import java.io.File;
 import java.io.IOException;
