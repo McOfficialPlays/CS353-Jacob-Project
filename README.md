@@ -142,15 +142,4 @@ To run the automated tests:
 .\gradlew.bat test
 ```
 
-## Checkpoint 7
-
-The following changes were implemented for Checkpoint 7:
-
-- Moved the data storage component into a separate process.
-- Created a Protocol Buffer definition for the data storage API.
-- Implemented a gRPC data storage server.
-- Implemented a gRPC data storage client that implements `DataStorageAPI`.
-- Updated the compute server to communicate with the remote data storage server.
-- Preserved the existing compute engine and process API interfaces.
-- Continued using an in-memory data store for JUnit integration testing.
 
