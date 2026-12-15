@@ -1,9 +1,7 @@
 
 package project.grpc;
 
-import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
-
 import project.process.DataStorageAPI;
 import project.process.InputSource;
 import project.process.IntegerData;
@@ -20,58 +18,46 @@ public class DataStorageGrpcService extends DataStorageServiceGrpc.DataStorageSe
 
     @Override
     public void readInput(ReadInputRequest request, StreamObserver<ReadInputResponse> responseObserver) {
+    	ReadInputResponse.Builder response = ReadInputResponse.newBuilder();
         try {
+        	if (!request.hasInputPath() || request.getInputPath().isBlank()) {
+                throw new IllegalArgumentException("Input path is required");
+            }
             InputSource source = () -> request.getInputPath();
 
             IntegerData data = dataStorage.readInput(source);
-
+           
             if (data == null || data.getValues() == null) {
-                responseObserver.onError(Status.NOT_FOUND
-                                .withDescription("Unable to read input file")
-                                .asRuntimeException()
-                );
+            	response.setSuccess(false).setErrorMessage("Unable to read input file");
                 return;
+            }else{
+            	response.addAllValues(data.getValues()).setSuccess(true);
             }
-
-            ReadInputResponse response = ReadInputResponse.newBuilder()
-                    .addAllValues(data.getValues())
-                    .build();
-
-            responseObserver.onNext(response);
-            responseObserver.onCompleted();
-
         } catch (Exception e) {
-            responseObserver.onError(
-                    Status.INTERNAL
-                            .withDescription("Data storage read failed")
-                            .withCause(e)
-                            .asRuntimeException()
-            );
+        	response.setSuccess(false).setErrorMessage("Data storage read failed: " + e.getMessage());
         }
+        responseObserver.onNext(response.build());
+        responseObserver.onCompleted();
     }
 
     @Override
-    public void writeOutput(
-            WriteOutputRequest request,
-            StreamObserver<WriteOutputResponse> responseObserver) {
-
+    public void writeOutput(WriteOutputRequest request,StreamObserver<WriteOutputResponse> responseObserver) {
+    	WriteOutputResponse.Builder response = WriteOutputResponse.newBuilder();
         try {
+        	 if (!request.hasOutputPath() || request.getOutputPath().isBlank()) {
+                 throw new IllegalArgumentException("Output path is required");
+             }
             OutputDestination destination = () -> request.getOutputPath();
             OutputData output = () -> request.getValuesList();
             boolean success = dataStorage.writeOutput(destination, output);
-            WriteOutputResponse response = WriteOutputResponse.newBuilder()
-                            .setSuccess(success)
-                            .build();
-
-            responseObserver.onNext(response);
-            responseObserver.onCompleted();
-
+            response.setSuccess(success);
+            if (!success) {
+                response.setErrorMessage("Unable to write output file");
+            }
         } catch (Exception e) {
-            responseObserver.onError(Status.INTERNAL
-                            .withDescription("Data storage write failed")
-                            .withCause(e)
-                            .asRuntimeException()
-            );
+        	response.setSuccess(false).setErrorMessage("Data storage write failed: " + e.getMessage());
         }
+        responseObserver.onNext(response.build());
+        responseObserver.onCompleted();
     }
 }

@@ -29,11 +29,17 @@ public class DataStorageClient implements DataStorageAPI, AutoCloseable {
             if (source == null || source.getIdentifier() == null) {
                 return null;
             }
+            if (source instanceof TypedInputSource typedSource) {
+                return () -> typedSource.getValues();
+            }
             ReadInputRequest request = ReadInputRequest.newBuilder()
                     .setInputPath(source.getIdentifier())
                     .build();
             ReadInputResponse response = stub.readInput(request);
-
+            if (!response.getSuccess()) {
+                System.err.println("Failed to read input: " + response.getErrorMessage());
+                return null;
+            }
             return new IntegerData() {
                 @Override
                 public List<Integer> getValues() {
@@ -59,7 +65,11 @@ public class DataStorageClient implements DataStorageAPI, AutoCloseable {
                     .addAllValues(data.getValues())
                     .build();
             WriteOutputResponse response = stub.writeOutput(request);
-            return response.getSuccess();
+            if (!response.getSuccess()) {
+                System.err.println("Failed to write output: " + response.getErrorMessage());
+                return false;
+            }
+            return true;
 
         } catch (Exception e) {
             System.err.println("Failed to write output: " + e.getMessage());

@@ -1,27 +1,40 @@
-
-syntax = "proto3";
+syntax = "proto2";
 
 option java_multiple_files = true;
 option java_package = "project.grpc";
 
 service DataStorageService {
+
     rpc ReadInput(ReadInputRequest) returns (ReadInputResponse);
+
     rpc WriteOutput(WriteOutputRequest) returns (WriteOutputResponse);
+
 }
 
 message ReadInputRequest {
-    string input_path = 1;
+
+    optional string input_path = 1;
+
 }
 
 message ReadInputResponse {
+
     repeated int32 values = 1;
+    optional bool success = 2;
+    optional string error_message = 3;
+
 }
 
 message WriteOutputRequest {
-    string output_path = 1;
+
+    optional string output_path = 1;
     repeated string values = 2;
+
 }
 
 message WriteOutputResponse {
-    bool success = 1;
+
+    optional bool success = 1;
+    optional string error_message = 2;
+
 }

@@ -24,9 +24,6 @@ public class ComputeClient {
             ComputeServiceBlockingStub blockingStub = ComputeServiceGrpc.newBlockingStub(channel);
 
             while (true) {
-                Path temporaryFile = null;
-                String inputPath;
-
                 System.out.println();
                 System.out.println("=== Prime Factorization Engine ===");
                 System.out.println("1. Use an existing input file");
@@ -43,18 +40,18 @@ public class ComputeClient {
                 }
 
                 try {
-
+                	ComputeJobRequest.Builder request = ComputeJobRequest.newBuilder();
                     // Input File Logic
                     if (choice.equals("1")) {
 
                         System.out.print("Enter input file path: ");
-                        inputPath = sc.nextLine().trim();
+                        String inputPath = sc.nextLine().trim();
 
                         if (!Files.isRegularFile(Path.of(inputPath))) {
                             System.out.println("Input file does not exist.");
                             continue;
                         }
-
+                        request.setInputPath(inputPath);
                     } else if (choice.equals("2")) {
 
                         System.out.print("Enter numbers separated by commas: ");
@@ -64,10 +61,10 @@ public class ComputeClient {
                             System.out.println("Invalid number list.");
                             continue;
                         }
-                        // Create a temporary input file
-                        temporaryFile = Files.createTempFile(Path.of(".").toAbsolutePath(), "compute-input-",".txt");
-                        Files.writeString(temporaryFile, numbers);
-                        inputPath = temporaryFile.toString();
+                        for (String number : numbers.split(",")) {
+                            int value = Integer.parseInt(number.trim());
+                            request.addInputNumbers(value);
+                        }
 
                     } else {
                         System.out.println("Invalid selection.");
@@ -81,11 +78,7 @@ public class ComputeClient {
                         System.out.println("Output path is required.");
                         continue;
                     }
-
-                    ComputeJobRequest.Builder request =
-                            ComputeJobRequest.newBuilder()
-                                    .setInputPath(inputPath)
-                                    .setOutputPath(outputPath);
+                    request.setOutputPath(outputPath);
 
                     System.out.print("Use custom delimiters? (y/n): ");
                     String custom = sc.nextLine().trim();
@@ -118,17 +111,7 @@ public class ComputeClient {
                     System.err.println("gRPC error: " + e.getStatus());
                 } catch (Exception e) {
                     System.err.println("Error: " + e.getMessage());
-                } finally {
-
-                    // Clean up after each computation job
-                    if (temporaryFile != null) {
-                        try {
-                            Files.deleteIfExists(temporaryFile);
-                        } catch (Exception e) {
-                            System.err.println("Could not delete temporary file: " + e.getMessage());
-                        }
-                    }
-                }
+                } 
             }
 
         } finally {

@@ -1,92 +1,108 @@
 package project.grpc;
 
-import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+
 import project.network.ComputeEngineAPI;
 import project.network.JobRequest;
 import project.network.ResultDelimiters;
+
 import project.process.InputSource;
 import project.process.OutputDestination;
+import project.process.TypedInputSource;
 
-public class ComputeGrpcService extends ComputeServiceGrpc.ComputeServiceImplBase{
-	private final ComputeEngineAPI computeEngine;
-	
-	public ComputeGrpcService(ComputeEngineAPI computeEngine) {
-		this.computeEngine = computeEngine;
-	}
-	
-	@Override
-	public void submitJob(ComputeJobRequest request, StreamObserver<ComputeJobResponse> responseObserver) {
-		System.out.println("Received gRPC request:");
+public class ComputeGrpcService extends ComputeServiceGrpc.ComputeServiceImplBase {
+
+    private final ComputeEngineAPI computeEngine;
+
+    public ComputeGrpcService(ComputeEngineAPI computeEngine) {
+        this.computeEngine = computeEngine;
+    }
+
+    @Override
+    public void submitJob(ComputeJobRequest request, StreamObserver<ComputeJobResponse> responseObserver) {
+
+        System.out.println("Received gRPC request:");
         System.out.println("Input: " + request.getInputPath());
-        System.out.println("Output: " + request.getOutputPath()); 
-		try {
-	            if (request.getInputPath().isEmpty() || request.getOutputPath().isEmpty()) {
-	            		responseObserver.onError(
-	            				Status.INVALID_ARGUMENT
-	            				.withDescription("Input and output paths are required")
-	            				.asRuntimeException()
-	            		);
-	            		return;
-	            }
-	            InputSource inputSource = () -> request.getInputPath();
-	            OutputDestination outputDestination = () -> request.getOutputPath();
-	            ResultDelimiters delimiters;
-	            //allow defaults 
-	            if (request.getInputResultDelimiter().isEmpty() && request.getResultDelimiter().isEmpty()) {
-	                delimiters = ResultDelimiters.defaults();
-	            } else {
-	            	
-		            delimiters = new ResultDelimiters() {
-		            	
-						@Override
-						public String getInputResultDelimiter() {
-							// TODO Auto-generated method stub
-							  return request.getInputResultDelimiter();
-						}
-	
-						@Override
-						public String getResultDelimiter() {
-							// TODO Auto-generated method stub
-							return request.getResultDelimiter();
-						}
-		            };
-	            }
-	            JobRequest job = new JobRequest() {
-	                
+        System.out.println("Numbers: " + request.getInputNumbersList());
+        System.out.println("Output: " + request.getOutputPath());
 
-	    			@Override
-	    			public InputSource getInputSource() {
-	    				// TODO Auto-generated method stub
-	    				return inputSource;
-	    			}
+        ComputeJobResponse.Builder response = ComputeJobResponse.newBuilder();
 
-	    			@Override
-	    			public OutputDestination getOutputDestination() {
-	    				// TODO Auto-generated method stub
-	    				return outputDestination;
-	    			}
+        try {
+            boolean hasFile = request.hasInputPath() && !request.getInputPath().isBlank();
+            boolean hasNumbers =request.getInputNumbersCount() > 0;
+            if (!hasFile && !hasNumbers){
+                throw new IllegalArgumentException("Input is required");
+            }
+            if (hasFile && hasNumbers){
+                throw new IllegalArgumentException("Only one input source can be provided");
+            }
+            if (!request.hasOutputPath() || request.getOutputPath().isBlank()){
+                throw new IllegalArgumentException("Output path is required");
+            }
+            InputSource inputSource;
+            if (hasNumbers) {
+                inputSource = new TypedInputSource(request.getInputNumbersList());
+            }else{
+                inputSource = () -> request.getInputPath();
+            }
 
-	    			@Override
-	    			public ResultDelimiters getDelimiters() {
-	    				// TODO Auto-generated method stub
-	    				return delimiters;
-	    			}
-	    		};
-	    		boolean success = computeEngine.submitJob(job);
-	    		ComputeJobResponse response = ComputeJobResponse.newBuilder()
-	    				.setSuccess(success)
-	    				.setErrorMessage(success ? "" : "Computation failed")
-	    				.build();
-	    		responseObserver.onNext(response);
-	    		responseObserver.onCompleted();
-	          }catch(Exception e) {
-	        	  responseObserver.onError(Status.INTERNAL
-	        			  .withDescription("Server computation error")
-	        			  .withCause(e)
-	        			  .asRuntimeException()
-	        	  );
-	          }	            	
-	}
-	
+            OutputDestination outputDestination = () -> request.getOutputPath();
+
+            ResultDelimiters defaults = ResultDelimiters.defaults();
+
+            ResultDelimiters delimiters = new ResultDelimiters() {
+
+                @Override
+                public String getInputResultDelimiter() {
+
+                    if (request.hasInputResultDelimiter() && !request.getInputResultDelimiter().isEmpty()) {
+                        return request.getInputResultDelimiter();
+                    }
+                    return defaults.getInputResultDelimiter();
+                }
+
+                @Override
+                public String getResultDelimiter() {
+                    if (request.hasResultDelimiter() && !request.getResultDelimiter().isEmpty()) {
+                        return request.getResultDelimiter();
+                    }
+
+                    return defaults.getResultDelimiter();
+                }
+            };
+
+            JobRequest job = new JobRequest() {
+
+                @Override
+                public InputSource getInputSource() {
+                    return inputSource;
+                }
+
+                @Override
+                public OutputDestination getOutputDestination() {
+                    return outputDestination;
+                }
+
+                @Override
+                public ResultDelimiters getDelimiters() {
+                    return delimiters;
+                }
+            };
+
+            boolean success = computeEngine.submitJob(job);
+
+            response.setSuccess(success);
+
+            if (!success) {
+                response.setErrorMessage("Computation failed");
+            }
+
+        } catch (Exception e) {
+            response.setSuccess(false).setErrorMessage("Computation failed: " + e.getMessage());
+        }
+
+        responseObserver.onNext(response.build());
+        responseObserver.onCompleted();
+    }
 }
